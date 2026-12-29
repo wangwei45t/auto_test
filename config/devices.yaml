@@ -1,0 +1,7 @@
+mock_sw1:
+  host: "127.0.0.1"
+  username: "admin"
+  password: "admin"
+  port: 2222
+  vendor: "h3c"
+  device_type: "h3c_comware"
