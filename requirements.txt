@@ -1,0 +1,5 @@
+pytest
+scrapli
+pyyaml
+loguru
+allure-pytest
