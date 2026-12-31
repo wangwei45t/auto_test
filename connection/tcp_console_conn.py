@@ -17,12 +17,16 @@ class TcpConsoleDevice(BaseDevice):
             self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             self.sock.settimeout(3)
             self.sock.connect((self.host, self.port))
-            # 读一下初始回显
+            # 先读掉登录横幅
+            self._read_until_prompt()
+            # 额外发一次回车，刷新提示符
+            self.sock.sendall(b"\r\n")
             self._read_until_prompt()
             logger.info(f"TCP Console {self.host}:{self.port} 连接成功")
         except Exception as e:
             logger.error(f"TCP Console 连接失败：{e}")
             raise
+
 
     def _read_until_prompt(self):
         buf = b""
@@ -43,8 +47,28 @@ class TcpConsoleDevice(BaseDevice):
             raise ConnectionError("TCP Console 未连接")
         logger.info(f"TCP 下发命令：{cmd}")
         self.sock.sendall((cmd + "\r\n").encode())
-        time.sleep(0.2)
-        return self._read_until_prompt()
+        buf = b""
+        start = time.time()
+        prompt_bytes = self.prompt.encode()
+        while True:
+            # 总超时 10 秒，防止死循环
+            if time.time() - start > 10:
+                logger.warning("读取命令输出超时")
+                break
+            data = self.sock.recv(2048)
+            if not data:
+                break
+            buf += data
+            # 遇到 --More-- 发送空格翻页
+            if b"---- More ----" in buf:
+                self.sock.sendall(b" ")
+                continue
+            # 读到提示符，代表命令执行完毕
+            if prompt_bytes in buf:
+                break
+        out = buf.decode("utf-8", errors="ignore")
+        return out
+
 
     def send_config(self, config_list: list):
         if not self.sock:
