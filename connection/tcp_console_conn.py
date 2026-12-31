@@ -1,86 +1,84 @@
-import socket
 import time
-from common.logger import logger
+import socket
+from common.yaml_reader import read_yaml
+from common.exceptions import DeviceConnectError, CommandExecuteError, ConfigApplyError
 from connection.base_device import BaseDevice
+
+GLOBAL_CFG = read_yaml("config/global.yaml")
 
 
 class TcpConsoleDevice(BaseDevice):
-    def __init__(self, device_info: dict):
-        self.dev_info = device_info
-        self.host = device_info["host"]
-        self.port = int(device_info["port"])
-        self.prompt = device_info.get("prompt", "<H3C>")
+    def __init__(self, host: str, port: int, prompt: str = "<H3C>"):
+        self.host = host
+        self.port = port
+        self.prompt = prompt
         self.sock = None
+        self.connect_timeout = GLOBAL_CFG["connect_timeout"]
+        self.cmd_timeout = GLOBAL_CFG["cmd_timeout"]
+        self.page_wait = GLOBAL_CFG["page_wait"]
 
     def connect(self):
         try:
             self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            self.sock.settimeout(3)
+            self.sock.settimeout(self.connect_timeout)
             self.sock.connect((self.host, self.port))
-            # 先读掉登录横幅
+            # 连上之后先吃掉 banner，等待提示符
             self._read_until_prompt()
-            # 额外发一次回车，刷新提示符
-            self.sock.sendall(b"\r\n")
-            self._read_until_prompt()
-            logger.info(f"TCP Console {self.host}:{self.port} 连接成功")
         except Exception as e:
-            logger.error(f"TCP Console 连接失败：{e}")
-            raise
-
+            raise DeviceConnectError(f"连接 {self.host}:{self.port} 失败：{e}")
 
     def _read_until_prompt(self):
         buf = b""
-        while True:
+        prompt_bytes = self.prompt.encode()
+        start = time.time()
+        while time.time() - start < self.cmd_timeout:
             try:
                 data = self.sock.recv(2048)
             except socket.timeout:
-                break
+                raise CommandExecuteError("读取回显超时")
             if not data:
-                break
+                raise CommandExecuteError("连接断开，无数据返回")
             buf += data
-            if self.prompt.encode() in buf:
-                break
-        return buf.decode("utf-8", errors="ignore")
-
-    def send_cmd(self, cmd: str):
-        if not self.sock:
-            raise ConnectionError("TCP Console 未连接")
-        logger.info(f"TCP 下发命令：{cmd}")
-        self.sock.sendall((cmd + "\r\n").encode())
-        buf = b""
-        start = time.time()
-        prompt_bytes = self.prompt.encode()
-        while True:
-            # 总超时 10 秒，防止死循环
-            if time.time() - start > 10:
-                logger.warning("读取命令输出超时")
-                break
-            data = self.sock.recv(2048)
-            if not data:
-                break
-            buf += data
-            # 遇到 --More-- 发送空格翻页
+            print("DEBUG:", buf.decode("utf-8", errors="ignore"))
+            # 遇到翻页提示符
             if b"---- More ----" in buf:
-                self.sock.sendall(b" ")
+                self.sock.send(b" ")
+                time.sleep(self.page_wait)
                 continue
-            # 读到提示符，代表命令执行完毕
             if prompt_bytes in buf:
-                break
-        out = buf.decode("utf-8", errors="ignore")
-        return out
+                return buf.decode("utf-8", errors="ignore")
+        raise CommandExecuteError("等待提示符超时")
 
+    def send_cmd(self, cmd: str) -> str:
+        if self.sock is None:
+            raise CommandExecuteError("未建立设备连接")
+        self.sock.sendall((cmd + "\r\n").encode())
+        return self._read_until_prompt()
 
-    def send_config(self, config_list: list):
-        if not self.sock:
-            raise ConnectionError("TCP Console 未连接")
-        outputs = []
-        self.send_cmd("system-view")
-        for cfg in config_list:
-            outputs.append(self.send_cmd(cfg))
-        self.send_cmd("return")
-        return "\n".join(outputs)
+    def send_config(self, config_list: list) -> str:
+        """
+        批量下发配置
+        :param config_list: 配置行列表，例如 ["vlan 100", "port GE1/0/1 access vlan 100"]
+        """
+        if self.sock is None:
+            raise ConfigApplyError("未建立设备连接")
+        # 进入系统视图
+        self.sock.sendall(b"system-view\r\n")
+        self._read_until_prompt()
+        full_output = ""
+        for line in config_list:
+            self.sock.sendall((line + "\r\n").encode())
+            out = self._read_until_prompt()
+            full_output += out
+            # H3C 以 % 标记命令错误
+            if "%" in out:
+                raise ConfigApplyError(f"配置命令错误，命令：{line}，回显：{out}")
+        # 退出系统视图
+        self.sock.sendall(b"quit\r\n")
+        self._read_until_prompt()
+        return full_output
 
     def close(self):
         if self.sock:
             self.sock.close()
-            logger.info(f"TCP Console {self.host}:{self.port} 已关闭")
+            self.sock = None
