@@ -10,14 +10,12 @@ class NetmikoDevice(BaseDevice):
 
     def connect(self):
         try:
-            # 过滤掉 vendor，netmiko 不需要
             conn_args = {k: v for k, v in self.dev_info.items() if k != "vendor"}
             self.conn = ConnectHandler(**conn_args)
             logger.info(f"设备 {self.dev_info['host']} 连接成功")
         except Exception as e:
             logger.error(f"设备 {self.dev_info['host']} 连接失败：{e}")
             raise
-
 
     def send_cmd(self, cmd: str):
         if not self.conn:
