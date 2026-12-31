@@ -22,6 +22,7 @@
 2026-12-31：更换连接方案为 netmiko，使用 hp_comware_telnet 对接 HCL telnet，第一条 display version 测试用例执行通过。
 2026-12-31：新增 parser 解析模块，实现 display version 结构化解析，增加解析断言用例，执行 PASS
 2026-12-31：适配 HCL 的接口前缀，完善 display interface brief 解析；3 条测试用例全部执行通过，成功收集 allure 结果。
+2026-12-31：Allure 命令行配置完成，成功生成网页测试报告，3 条用例全部展示在报告中。
 
 # 一、当前已完成（现状）
 
