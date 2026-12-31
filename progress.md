@@ -19,7 +19,9 @@
 4. 改造 test_interface_brief：不再模糊匹配字符串，使用解析后的字典做断言，校验 MGE、InLoop 等
 5. 现有用例：版本校验、接口简要表，两条全部通过，allure 报告正常生成
 2026-12-31：使用 netmiko + hp_comware_telnet 成功连通 HCL 模拟器，执行第一条 `display version` 测试用例，PASS
-
+2026-12-31：更换连接方案为 netmiko，使用 hp_comware_telnet 对接 HCL telnet，第一条 display version 测试用例执行通过。
+2026-12-31：新增 parser 解析模块，实现 display version 结构化解析，增加解析断言用例，执行 PASS
+2026-12-31：适配 HCL 的接口前缀，完善 display interface brief 解析；3 条测试用例全部执行通过，成功收集 allure 结果。
 
 # 一、当前已完成（现状）
 
