@@ -1,4 +1,3 @@
-# common/parser.py
 import re
 from common.logger import logger
 
@@ -43,3 +42,37 @@ class OutputParser:
             if line_strip.startswith(prefix_list):
                 data.append(line_strip)
         return data
+
+    @staticmethod
+    def parse_vlan_info(raw_text: str) -> dict:
+        """解析 H3C Comware display vlan xxx"""
+        result = {
+            "vlan_id": None,
+            "vlan_type": None,
+            "route_interface": None,
+            "description": None,
+            "name": None,
+            "tagged_ports": [],
+            "untagged_ports": []
+        }
+        patterns = {
+            "vlan_id": re.compile(r"VLAN ID\s*:\s*(\d+)"),
+            "vlan_type": re.compile(r"VLAN type\s*:\s*(\w+)"),
+            "route_interface": re.compile(r"Route interface\s*:\s*([^\n]+)"),
+            "description": re.compile(r"Description\s*:\s*([^\n]+)"),
+            "name": re.compile(r"Name\s*:\s*([^\n]+)"),
+        }
+        for k, pat in patterns.items():
+            m = pat.search(raw_text)
+            if m:
+                result[k] = m.group(1).strip()
+
+        tagged_match = re.search(r"Tagged ports:\s*\n\s+([^\n]+)", raw_text)
+        untagged_match = re.search(r"Untagged ports:\s*\n\s+([^\n]+)", raw_text)
+        if tagged_match and tagged_match.group(1).strip().lower() != "none":
+            result["tagged_ports"] = tagged_match.group(1).split()
+        if untagged_match and untagged_match.group(1).strip().lower() != "none":
+            result["untagged_ports"] = untagged_match.group(1).split()
+
+        logger.info(f"vlan解析结果：{result}")
+        return result
