@@ -7,6 +7,7 @@ TEST_VLAN_NAME = "TEST_VLAN100"
 TEST_IF = "GigabitEthernet1/0/1"
 
 
+@pytest.mark.feature
 def test_vlan_add_untagged_interface(sw):
     try:
         # 1. 创建 vlan
@@ -47,6 +48,7 @@ def test_vlan_add_untagged_interface(sw):
             print(f"[兜底清理警告] 清理资源异常：{e}")
 
 
+@pytest.mark.smoke
 def test_bad_config_should_raise(sw):
     """下发错误配置命令，预期抛出 ConfigApplyError"""
     with pytest.raises(ConfigApplyError) as exc_info:

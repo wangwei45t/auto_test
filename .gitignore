@@ -13,5 +13,4 @@ allure-report/
 
 # 本地临时配置（防止把真实账号提交）
 config/local_dev.yaml
-allure-results/
-allure-report/
+config/devices.yaml

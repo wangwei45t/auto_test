@@ -1,6 +1,7 @@
-# testcases/test_interface_brief.py
+import pytest
 from common.parser import OutputParser
 
+@pytest.mark.smoke
 def test_display_interface_brief(sw):
     output = sw.send_cmd("display interface brief")
     res = OutputParser.parse_interface_brief(output)

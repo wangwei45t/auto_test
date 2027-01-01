@@ -1,6 +1,7 @@
-# testcases/test_version_parse.py
+import pytest
 from common.parser import OutputParser
 
+@pytest.mark.smoke
 def test_display_version_parse(sw):
     output = sw.send_cmd("display version")
     parsed = OutputParser.parse_version(output)
