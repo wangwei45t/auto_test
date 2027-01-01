@@ -45,3 +45,10 @@ def test_vlan_add_untagged_interface(sw):
         except Exception as e:
             # 清理阶段报错只打日志，不影响原有用例结果
             print(f"[兜底清理警告] 清理资源异常：{e}")
+
+
+def test_bad_config_should_raise(sw):
+    """下发错误配置命令，预期抛出 ConfigApplyError"""
+    with pytest.raises(ConfigApplyError) as exc_info:
+        sw.send_config(["syy"])
+    print(f"捕获到预期报错：{exc_info.value}")

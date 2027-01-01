@@ -70,12 +70,12 @@ class TcpConsoleDevice(BaseDevice):
         if self.sock is None:
             raise ConfigApplyError("未建立连接")
 
-        # 先敲回车拿到当前提示符，判断层级
+        # 先敲回车拿到当前提示符
         self.sock.sendall(b"\r\n")
         ret = self._read_until_prompt_re()
 
-        # 如果在子视图，只尝试一次 quit，防止刷到欢迎页
-        if "<H3C>" not in ret:
+        # 如果不是用户视图，quit 退回
+        if not re.search(r"<H3C>", ret):
             self.sock.sendall(b"quit\r\n")
             ret = self._read_until_prompt_re()
 
@@ -84,14 +84,21 @@ class TcpConsoleDevice(BaseDevice):
         self._read_until_prompt_re()
 
         full_output = ""
+        # H3C 错误标记：% 开头
+        error_re = re.compile(r"%.*", re.M)
+
         for line in config_list:
             self.sock.sendall((line + "\r\n").encode())
             out = self._read_until_prompt_re()
             full_output += out
-            if "%" in out:
-                raise ConfigApplyError(f"命令报错：{line}，回显：{out}")
 
-        # 配置完成，退回用户视图，最多一次 quit
+            err_match = error_re.search(out)
+            if err_match:
+                raise ConfigApplyError(
+                    f"配置命令执行失败，命令：[{line}]，设备报错：{err_match.group(0)}，完整回显：{out}"
+                )
+
+        # 全部配置下发完成，退回用户视图
         self.sock.sendall(b"quit\r\n")
         ret = self._read_until_prompt_re()
         full_output += ret
