@@ -1,6 +1,8 @@
 hcl_sw1:
   host: 127.0.0.1
   port: 30001
-  username: "admin"
-  password: "admin"
-  device_type: "hp_comware_telnet"
+  prompt: "<H3C>"
+  # 下面这两行现在 TcpConsole 不用，可以注释掉
+  # username: "admin"
+  # password: "admin"
+  # device_type: "hp_comware_telnet"

@@ -1,21 +1,18 @@
 import pytest
 from common.yaml_reader import read_yaml
-from connection.netmiko_conn import NetmikoDevice
+from connection.tcp_console_conn import TcpConsoleDevice
 from common.exceptions import DeviceConnectError
 
 def pytest_addoption(parser):
     parser.addoption("--topo", action="store", default=None, help="拓扑yaml文件路径")
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="function")
 def sw():
     dev_cfg = read_yaml("config/devices.yaml")["hcl_sw1"]
-    dev = NetmikoDevice(
+    dev = TcpConsoleDevice(
         host=dev_cfg["host"],
-        port=dev_cfg["port"],
-        username=dev_cfg["username"],
-        password=dev_cfg["password"],
-        device_type=dev_cfg.get("device_type", "h3c")
+        port=dev_cfg["port"]
     )
     try:
         dev.connect()
