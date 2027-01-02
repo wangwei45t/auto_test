@@ -55,6 +55,8 @@ def test_vlan_add_untagged_interface(sw):
         assert vlan_data["vlan_id"] == str(TEST_VLAN_ID), "vlan id 不一致"
         assert vlan_data["name"] == TEST_VLAN_NAME, "vlan name 校验失败"
         assert TEST_IF in vlan_data["untagged_ports"], "接口未加入 untagged 列表"
+        #assert "GigabitEthernet1/0/99" in vlan_data["untagged_ports"]
+
         print(f"[CASE TIME] 断言校验耗时: {time.perf_counter() - t0:.6f} s")
 
         success = True
