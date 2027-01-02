@@ -68,27 +68,33 @@ class OutputParser:
                 result[k] = m.group(1).strip()
 
         def clean_port_name(s: str):
-            # 剔除 (D) 这类标记
-            return re.sub(r"\([A-Za-z]+\)$", "", s).strip()
+            # 剔除 (D) 这类标记，同时过滤提示符
+            s = re.sub(r"\([A-Za-z]+\)$", "", s).strip()
+            return s
 
-        # 提取 untagged 端口列表，支持多行
+        # 提取 untagged 端口列表，支持多行，过滤提示符
         untagged_block = re.search(r"Untagged ports:\s*\n(.*?)(\n\s*Tagged|$)", raw_text, re.S)
         if untagged_block:
             lines = untagged_block.group(1).strip().splitlines()
             for line in lines:
                 line = line.strip()
-                if line and line.lower() != "none" and not line.startswith("<"):
+                if (line
+                        and line.lower() != "none"
+                        and not line.startswith("<H3C>")
+                        and not line.startswith("[H3C]")):
                     result["untagged_ports"].append(clean_port_name(line))
 
-        # 提取 tagged 端口列表，支持多行
+        # 提取 tagged 端口列表，支持多行，过滤提示符
         tagged_block = re.search(r"Tagged ports:\s*\n(.*?)(\n\s*Untagged|$)", raw_text, re.S)
         if tagged_block:
             lines = tagged_block.group(1).strip().splitlines()
             for line in lines:
                 line = line.strip()
-                if line and line.lower() != "none" and not line.startswith("<"):
+                if (line
+                        and line.lower() != "none"
+                        and not line.startswith("<H3C>")
+                        and not line.startswith("[H3C]")):
                     result["tagged_ports"].append(clean_port_name(line))
 
         logger.info(f"vlan解析结果：{result}")
         return result
-
