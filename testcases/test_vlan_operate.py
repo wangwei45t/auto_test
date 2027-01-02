@@ -14,30 +14,36 @@ def test_vlan_add_untagged_interface(sw):
     success = False
     try:
         t0 = time.perf_counter()
-        # 前置清理：保证本次用例起始环境干净
-        sw.send_config([f"undo vlan {TEST_VLAN_ID}"])
+        # 前置清理
+        try:
+            sw.enter_system_view()
+            sw.send_config([f"undo vlan {TEST_VLAN_ID}"])
+            sw.quit_to_user_view()
+        except ConfigApplyError:
+            pass
         print(f"[CASE TIME] 前置清理 undo vlan 耗时: {time.perf_counter() - t0:.3f} s")
 
         t0 = time.perf_counter()
         # 1. 创建 vlan + 命名
+        sw.enter_system_view()
         sw.send_config([
             f"vlan {TEST_VLAN_ID}",
             f"name {TEST_VLAN_NAME}",
-            "quit"
         ])
+        sw.quit_to_user_view()
         print(f"[CASE TIME] 创建vlan+name 耗时: {time.perf_counter() - t0:.3f} s")
 
         t0 = time.perf_counter()
         # 2. 接口配置 access 加入 vlan
+        sw.enter_system_view()
         sw.send_config([
             f"interface {TEST_IF}",
             f"port access vlan {TEST_VLAN_ID}",
-            "quit"
         ])
+        sw.quit_to_user_view()
         print(f"[CASE TIME] 接口 port access 配置耗时: {time.perf_counter() - t0:.3f} s")
 
         t0 = time.perf_counter()
-        # 3. 查询解析校验
         raw = sw.send_cmd(f"display vlan {TEST_VLAN_ID}")
         print(f"[CASE TIME] display vlan 命令耗时: {time.perf_counter() - t0:.3f} s")
 
@@ -55,7 +61,12 @@ def test_vlan_add_untagged_interface(sw):
     finally:
         if success:
             t0 = time.perf_counter()
-            sw.send_config([f"undo vlan {TEST_VLAN_ID}"])
+            try:
+                sw.enter_system_view()
+                sw.send_config([f"undo vlan {TEST_VLAN_ID}"])
+                sw.quit_to_user_view()
+            except ConfigApplyError:
+                pass
             print(f"[CASE TIME] finally 清理 undo vlan 耗时: {time.perf_counter() - t0:.3f} s")
 
     print(f"\n[CASE TIME] ====== 用例总耗时: {time.perf_counter() - case_start:.3f} s ======\n")
