@@ -32,6 +32,13 @@
 3. 用例标记体系：全部用例增加 `@pytest.mark.smoke` / `@pytest.mark.feature`；新增 pytest.ini 注册标记，消除 pytest 警告
 4. 配置安全防护：.gitignore 增加忽略 `config/devices.yaml`；新增 `config/devices.yaml.template` 模板提交仓库，防止私有连接信息泄露
 5. 执行方式扩展：支持按标签筛选执行冒烟/功能用例
+## 2027-01-02
+1. 新增 test_vlan_operate.py：
+   - @pytest.mark.feature：VLAN 创建 + 命名 + 接口配置 untagged + display vlan 解析校验
+   - @pytest.mark.smoke：负向用例，下发非法命令，验证 ConfigApplyError 捕获生效
+   - 自带 finally 兜底清理，保证用例跑完环境回滚
+2. 基线保持不变：不改动原有 test_version / test_interface_brief、TcpConsoleDevice、parser 等老代码
+3. 提交入库，工作区清理，删除临时备份脚本
 
 # 一、当前已完成（现状）
 1. 项目基础：`C:\project\auto_test` 目录搭建，Git 仓库托管，虚拟环境、Python、pytest、Allure、loguru、pyyaml 依赖就绪
