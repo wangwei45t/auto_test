@@ -1,4 +1,3 @@
-
 ```markdown
 # 数据中心交换机自动化测试框架
 基于 Python + Pytest，面向数通交换机 CLI 自动化测试。
@@ -46,6 +45,9 @@ python -m pytest --dev hcl_sw1 --topo config/devices.yaml -v
 ├── mock/
 │   └── mock_ssh_server.py  # 简易 SSH 模拟（算法协商失败，暂弃用）
 ├── testcases/           # 存放 pytest 测试用例
+│   ├── test_version.py
+│   ├── test_interface_brief.py
+│   └── test_vlan_operate.py
 ├── conftest.py          # pytest fixture，设备连接自动管理，支持 --dev / --topo 参数
 ├── pytest.ini           # 注册 pytest 自定义标记，消除警告
 └── README.md
@@ -62,18 +64,22 @@ Get-NetTCPConnection -State Listen | Select LocalAddress,LocalPort,OwningProcess
 - ✅ 自定义异常：连接异常、命令执行异常、配置下发异常、解析异常
 - ✅ 设备抽象接口 BaseDevice，统一 `connect/send_cmd/send_config/close`
 - ✅ netmiko 连接封装（SSH，HCL 环境下算法协商 / telnet 配置问题，保留备查）
-- ✅ `TcpConsoleDevice`：连通 HCL 本地 TCP 转发 Console；自动翻页处理 `---- More ----`；快慢读区分；修复连续 `quit` 触发设备欢迎版权页风险；send_config 识别设备 `%` 报错并抛出异常
+- ✅ `TcpConsoleDevice`：连通 HCL 本地 TCP 转发 Console；自动翻页处理 `---- More ----`；快慢读区分；修复连续 `quit` 触发设备欢迎版权页风险；send_config 识别设备 `%` 报错并抛出 `ConfigApplyError`
 - ✅ conftest 支持命令行参数：`--dev`、`--topo`，方便切换多设备、多拓扑
-- ✅ pytest 标记体系：`smoke` 冒烟用例、`feature` 功能用例，pytest.ini 注册标记
+- ✅ pytest 标记体系：`smoke` 冒烟用例、`feature` 功能用例，pytest.ini 注册标记，无警告
 - ✅ `common/parser.py`：
   - `parse_version`：解析 display version
   - `parse_interface_brief`：解析 display interface brief
-  - `parse_vlan_info`：解析 display vlan 结构化信息
-- ✅ 稳定用例：设备版本校验、接口简要表校验、VLAN 创建+名称校验+接口加入 vlan+清理、非法配置异常校验，全部结构化字典断言
+  - `parse_vlan_info`：解析 display vlan 结构化信息，自动剔除 `(D)` 这类标记
+- ✅ 稳定用例清单：
+  - `test_version.py`：设备版本信息校验、版本解析冒烟
+  - `test_interface_brief.py`：接口简要表解析校验
+  - `test_vlan_operate.py`：VLAN 创建 + 命名 + 接口 untagged 加入 + 解析校验 + finally 兜底清理；非法命令负向用例，验证配置报错捕获
 - ✅ Java + Allure 命令行环境部署完成，可生成可视化测试报告
 - ✅ 配置安全：gitignore 忽略私有 `devices.yaml`，提供模板文件
+- ✅ 临时备份脚本已删除，仓库保持干净
 - ⚠️ 简易 ssh mock 算法协商失败，暂时放弃，后续使用模拟器/真实设备调试
-- ⏳ 待开发：更多 VLAN 边界场景、配置备份脚本、用例失败保留现场
+- ⏳ 待开发：用例失败保留现场、更多 VLAN 边界场景、配置备份脚本
 
 ## 运行说明
 1. 创建虚拟环境，安装依赖 `pip install -r requirements.txt`
@@ -87,20 +93,19 @@ allure serve allure-results
 ```
 
 ## 后续计划
+- 框架加固：实现用例失败保留现场，失败时跳过自动清理，方便排障
 - 完善 VLAN 场景：tag/untagged 更多边界校验
-- 增加配置备份、用例异常兜底自动回滚清理
+- 增加配置备份、灵活的自动回滚清理策略
 - 丰富解析器：支持更多命令输出解析
 - 补充 MockDevice，无设备时做框架开发调试
 - 增加重试、异常兜底策略
 ```
 
-### 提交命令（Git Bash）
+提交命令：
 ```bash
-git add .
-git commit -m "docs: 更新 progress、README，同步标记筛选、send_config 报错捕获、多设备参数、配置模板安全防护"
+git add README.md
+git commit -m "docs: 更新README，对齐vlan用例、清理临时脚本、更新待开发项"
 git push origin main
 ```
 
-提交完毕之后，咱们就可以继续往下写新的场景了。
-
-你是打算继续写 VLAN 相关的其他用例，还是先写配置备份脚本？
+然后同步更新 progress.md。如果你要，我直接给 progress.md 完整新增段落。
