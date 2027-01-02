@@ -15,6 +15,7 @@ def main():
     targets = [
         "logs/session",
         "logs/backup",
+        "logs/fail_backup",
         "allure-results",
         "allure-report",
         ".pytest_cache",

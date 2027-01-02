@@ -1,7 +1,14 @@
 import pytest
+import os
+import time
 from common.yaml_reader import read_yaml
 from connection.tcp_console_conn import TcpConsoleDevice
 from common.exceptions import DeviceConnectError
+
+
+# 全局保存设备对象和名称
+_global_sw = None
+_global_dev_name = None
 
 
 def pytest_addoption(parser):
@@ -19,8 +26,35 @@ def pytest_addoption(parser):
     )
 
 
+def backup_on_failure(dev_name, dev):
+    """失败时单独备份一台设备配置"""
+    backup_dir = "logs/fail_backup"
+    os.makedirs(backup_dir, exist_ok=True)
+    try:
+        cfg = dev.send_cmd("display current-configuration")
+        ts = time.strftime("%Y%m%d_%H%M%S")
+        fname = f"{dev_name}_fail_{ts}.cfg"
+        path = os.path.join(backup_dir, fname)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(cfg)
+        print(f"\n!!! 用例失败，已保存配置：{path}")
+    except Exception as e:
+        print(f"\n!!! 失败备份配置出错：{e}")
+
+
+@pytest.hookimpl(tryfirst=True, hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    rep = outcome.get_result()
+
+    if rep.when == "call" and rep.failed:
+        if _global_sw and _global_dev_name:
+            backup_on_failure(_global_dev_name, _global_sw)
+
+
 @pytest.fixture(scope="session")
 def sw(request):
+    global _global_sw, _global_dev_name
     topo_path = request.config.getoption("--topo")
     dev_name = request.config.getoption("--dev")
     dev_cfg = read_yaml(topo_path)[dev_name]
@@ -31,6 +65,8 @@ def sw(request):
     )
     try:
         dev.connect()
+        _global_sw = dev
+        _global_dev_name = dev_name
         yield dev
     except DeviceConnectError as e:
         pytest.fail(f"设备 [{dev_name}] 连接失败：{e}")
