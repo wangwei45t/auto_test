@@ -1,3 +1,4 @@
+```markdown
 # 项目进展：network_auto_test
 目标：pytest + scrapli 通用交换机自动化框架（当前主线：TcpConsoleDevice 对接 HCL）
 阶段计划：Mock骨架 → HCL验证 → cEOS适配 → 优化拔高
@@ -32,13 +33,16 @@
 3. 用例标记体系：全部用例增加 `@pytest.mark.smoke` / `@pytest.mark.feature`；新增 pytest.ini 注册标记，消除 pytest 警告
 4. 配置安全防护：.gitignore 增加忽略 `config/devices.yaml`；新增 `config/devices.yaml.template` 模板提交仓库，防止私有连接信息泄露
 5. 执行方式扩展：支持按标签筛选执行冒烟/功能用例
+
 ## 2027-01-02
-1. 新增 test_vlan_operate.py：
+1. 解决 HCL Console 时序难点：HCL 会先输出提示符、业务内容延迟推送，重写读取逻辑；抓到提示符后继续接收数据，连续多次无新数据才判定输出结束，彻底解决 display vlan 随机截断、解析为空的问题
+2. 稳定基线验证：VLAN 完整用例稳定 PASS，解析结果可靠；策略坚持健壮优先，适当牺牲速度换取可复现性
+3. 新增 test_vlan_operate.py：
    - @pytest.mark.feature：VLAN 创建 + 命名 + 接口配置 untagged + display vlan 解析校验
    - @pytest.mark.smoke：负向用例，下发非法命令，验证 ConfigApplyError 捕获生效
    - 自带 finally 兜底清理，保证用例跑完环境回滚
-2. 基线保持不变：不改动原有 test_version / test_interface_brief、TcpConsoleDevice、parser 等老代码
-3. 提交入库，工作区清理，删除临时备份脚本
+4. 基线保持不变：不改动原有 test_version / test_interface_brief、TcpConsoleDevice、parser 等老代码
+5. 提交入库，工作区清理，删除临时备份脚本；同步更新 README、progress.md
 
 # 一、当前已完成（现状）
 1. 项目基础：`C:\project\auto_test` 目录搭建，Git 仓库托管，虚拟环境、Python、pytest、Allure、loguru、pyyaml 依赖就绪
@@ -50,7 +54,7 @@
 3. 设备连接层
    - `connection/base_device.py`：设备抽象基类，统一 `connect/send_cmd/send_config/close`
    - `connection/netmiko_conn.py`：SSH 实现（HCL 适配问题，留存备查）
-   - `connection/tcp_console_conn.py`：HCL TCP Console 稳定实现，自动翻页、快慢读策略、规避 quit 触发登录页风险；配置下发可识别设备报错
+   - `connection/tcp_console_conn.py`：HCL TCP Console 稳定实现，自动翻页、时序收尾逻辑、规避 quit 触发登录页风险；配置下发可识别设备报错
 4. 测试调度 & 用例
    - `conftest.py`：pytest fixture，自动建立、释放设备连接；支持命令行参数选择设备、拓扑文件
    - 用例打标记：smoke（冒烟快速回归）、feature（功能配置），支持筛选执行
@@ -64,7 +68,7 @@
 1. 补充工具：配置备份、清理旧报告日志脚本
 2. 继续丰富 VLAN 场景：tag/untagged 更多边界校验、异常兜底回滚
 3. 持续扩充 parser，覆盖更多数通命令
-4. 可选：用例失败保留现场、截图/保存回显
+4. 可选：用例失败保留现场、保存回显原始内容
 
 # 三、中长期规划（未来展望，面试亮点，暂时不编码）
 在这套稳定的 pytest 测试引擎之上搭建轻量自动化测试平台，引擎与 Web 调度解耦
@@ -78,3 +82,6 @@
    - 前端画布绘制逻辑组网（Leaf/Spine/Border 等），拓扑保存为 yaml
    - 用例增加拓扑依赖，平台提前校验是否满足执行条件
 4. 扩展能力：权限、告警、更多命令解析、固件升级测试、批量执行等
+```
+
+ 
