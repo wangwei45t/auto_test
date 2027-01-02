@@ -26,9 +26,12 @@ class TcpConsoleDevice(BaseDevice):
         # 视图状态跟踪：user / system
         self.view_state = "user"
 
-        # 会话原始日志
+        # 会话原始日志（文件持久化）
         self.session_log_path = None
         self.session_log_fp = None
+
+        # 单用例原始交互缓存（用于失败导出 raw.log）
+        self.raw_output_buffer = []
 
     def _init_session_log(self):
         """初始化会话原始日志文件"""
@@ -51,6 +54,14 @@ class TcpConsoleDevice(BaseDevice):
             self.view_state = "user"
         elif self.prompt_system_re.search(raw):
             self.view_state = "system"
+
+    def get_raw_log(self) -> str:
+        """获取当前用例缓存的全部交互"""
+        return "\n\n".join(self.raw_output_buffer)
+
+    def clear_raw_log(self):
+        """清空用例缓存，每个用例开始前调用"""
+        self.raw_output_buffer.clear()
 
     def connect(self):
         try:
@@ -115,6 +126,7 @@ class TcpConsoleDevice(BaseDevice):
         self.sock.send(send_bytes)
         self._write_log(f"[SEND] {cmd}\n")
         out = self._read_until_prompt()
+        self.raw_output_buffer.append(f"# CMD: {cmd}\n{out}")
         return out
 
     def enter_system_view(self):
@@ -140,6 +152,7 @@ class TcpConsoleDevice(BaseDevice):
             self._write_log(f"[SEND] {cmd}\n")
             out = self._read_until_prompt()
             full_out += out
+            self.raw_output_buffer.append(f"# CONFIG: {cmd}\n{out}")
             # 匹配 H3C 命令识别错误
             if re.search(r"%\s*Unrecognized command found", out):
                 raise ConfigApplyError(f"设备返回配置错误：{out}")

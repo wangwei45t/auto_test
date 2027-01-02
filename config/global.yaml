@@ -2,3 +2,4 @@ connect_timeout: 15
 cmd_timeout: 20
 retry_times: 2
 page_wait: 0.5
+save_raw_log_on_fail: true

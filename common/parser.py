@@ -23,25 +23,64 @@ class OutputParser:
 
     @staticmethod
     def parse_interface_brief(raw_text: str) -> list:
-        """解析 H3C Comware display interface brief"""
+        """
+        解析 H3C Comware display interface brief
+        同时兼容 route mode、bridge mode 两张表格
+        """
         logger.info("开始解析 interface brief")
-        data = []
-        lines = raw_text.strip().splitlines()
-        # 覆盖 HCL 实际出现的接口前缀
-        prefix_list = (
-            "InLoop0",
-            "MGE",
-            "NULL0",
-            "REG0",
-            "FGE",
-            "GE",
-            "XGE",
-        )
+        result = []
+        lines = raw_text.splitlines()
+        in_table = False
+
         for line in lines:
-            line_strip = line.strip()
-            if line_strip.startswith(prefix_list):
-                data.append(line_strip)
-        return data
+            line = line.strip()
+            if not line:
+                continue
+            # 跳过说明行、表头注释
+            if (line.startswith("Brief information")
+                    or line.startswith("Link:")
+                    or line.startswith("Protocol:")
+                    or line.startswith("Speed:")
+                    or line.startswith("Duplex:")
+                    or line.startswith("Type:")):
+                continue
+            # 遇到 Interface 表头，开启读取
+            if line.startswith("Interface"):
+                in_table = True
+                continue
+            # 设备提示符停止
+            if line.startswith("<H3C>") or line.startswith("[H3C"):
+                in_table = False
+                continue
+
+            if in_table:
+                parts = re.split(r"\s+", line)
+                if len(parts) < 3:
+                    continue
+                name = parts[0]
+                link = parts[1]
+                proto = parts[2]
+
+                item = {
+                    "interface": name,
+                    "link": link,
+                    "protocol": proto,
+                }
+                # bridge 表：speed、duplex、type、pvid
+                if len(parts) >= 6:
+                    item["speed"] = parts[3]
+                    item["duplex"] = parts[4]
+                    item["type"] = parts[5]
+                if len(parts) >= 7:
+                    item["pvid"] = parts[6]
+                # 路由表：primary ip
+                if len(parts) >= 4 and parts[3] != "--":
+                    item["primary_ip"] = parts[3]
+
+                result.append(item)
+
+        logger.info(f"解析 interface brief 完成，共 {len(result)} 条接口")
+        return result
 
     @staticmethod
     def parse_vlan_info(raw_text: str) -> dict:
@@ -68,11 +107,11 @@ class OutputParser:
                 result[k] = m.group(1).strip()
 
         def clean_port_name(s: str):
-            # 剔除 (D) 这类标记，同时过滤提示符
+            # 剔除 (D) 这类标记
             s = re.sub(r"\([A-Za-z]+\)$", "", s).strip()
             return s
 
-        # 提取 untagged 端口列表，支持多行，过滤提示符
+        # 提取 untagged 端口列表
         untagged_block = re.search(r"Untagged ports:\s*\n(.*?)(\n\s*Tagged|$)", raw_text, re.S)
         if untagged_block:
             lines = untagged_block.group(1).strip().splitlines()
@@ -84,7 +123,7 @@ class OutputParser:
                         and not line.startswith("[H3C]")):
                     result["untagged_ports"].append(clean_port_name(line))
 
-        # 提取 tagged 端口列表，支持多行，过滤提示符
+        # 提取 tagged 端口列表
         tagged_block = re.search(r"Tagged ports:\s*\n(.*?)(\n\s*Untagged|$)", raw_text, re.S)
         if tagged_block:
             lines = tagged_block.group(1).strip().splitlines()

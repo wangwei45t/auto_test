@@ -35,18 +35,12 @@
 5. 执行方式扩展：支持按标签筛选执行冒烟/功能用例
 
 ## 2027-01-02
-1. 解决 HCL Console 时序难点：HCL 会先输出提示符、业务内容延迟推送，重写读取逻辑；抓到提示符后继续接收数据，连续多次无新数据才判定输出结束，彻底解决 display vlan 随机截断、解析为空的问题
-2. 稳定基线验证：VLAN 整套用例稳定 PASS，解析结果可靠；策略坚持健壮优先，适当牺牲速度换取可复现性
-3. 补齐 VLAN 完整场景（test_vlan_operate.py）：
-   - VLAN 创建 + 命名 + access 接口 untagged 加入、解析校验
-   - Trunk 接口配置、tagged VLAN 放行校验
-   - VLAN description 修改校验
-   - 边界负向：VLAN 1 禁止删除
-   - 非法命令负向用例，验证 ConfigApplyError 捕获生效
-   - 自带 finally 兜底清理，保证用例正常跑完后环境回滚
-4. 新增故障保留机制：pytest hook 监听用例执行结果，**用例失败时自动执行 display current-configuration，保存配置文件到 logs/fail_backup**，保留故障现场便于排查；使用全局变量方案规避不同版本 pytest stash / cached_setup 兼容报错
-5. 配套脚本更新：`scripts/clean_artifacts.py` 增加对 logs/fail_backup 的清理，一键清理缓存、报告、日志、失败备份
-6. 基线保持不变：不改动原有 test_version / test_interface_brief、TcpConsoleDevice、parser 等老代码
+1. 新增独立配置备份脚本，支持单台、全部设备配置备份，保存设备 running-config
+2. 故障保留机制升级：用例失败自动保存设备配置 + **本条用例独立原始交互日志 raw.log**；增加 `save_raw_log_on_fail` 开关放在 global.yaml，可控制是否输出原始交互日志
+3. conftest 优化：增加 function 级 autouse fixture，每条用例执行前清空 raw 缓存，保证失败保存的原始交互日志只属于当前用例，不会串上一条用例输出
+4. 修复 `parse_interface_brief`：适配 H3C 同时输出 route mode、bridge mode 两张接口表，可同时解析路由接口、桥接接口，HCL 模拟器回归验证通过
+5. 稳定基线回归：全部 smoke 冒烟用例一次性全部 PASS（版本校验、接口简要表解析、版本解析、非法配置负向用例）
+6. 配套脚本更新：`scripts/clean_artifacts.py` 增加对 logs/fail_backup 的清理，一键清理缓存、报告、日志、失败备份
 7. 同步更新 README、progress.md，准备提交入库
 
 # 一、当前已完成（现状）
@@ -59,22 +53,22 @@
 3. 设备连接层
    - `connection/base_device.py`：设备抽象基类，统一 `connect/send_cmd/send_config/close`
    - `connection/netmiko_conn.py`：SSH 实现（HCL 适配问题，留存备查）
-   - `connection/tcp_console_conn.py`：HCL TCP Console 稳定实现，自动翻页、时序收尾逻辑、规避 quit 触发登录页风险；配置下发可识别设备报错
+   - `connection/tcp_console_conn.py`：HCL TCP Console 稳定实现，自动翻页、时序收尾逻辑、规避 quit 触发登录页风险；配置下发可识别设备报错；支持单条用例原始交互缓存收集
 4. 测试调度 & 用例
-   - `conftest.py`：pytest fixture，自动建立、释放设备连接；支持命令行参数选择设备、拓扑文件；失败自动备份配置
+   - `conftest.py`：pytest fixture，自动建立、释放设备连接；支持命令行参数选择设备、拓扑文件；失败自动备份配置 + 原始交互日志
    - 用例打标记：smoke（冒烟快速回归）、feature（功能配置），支持筛选执行
    - 稳定用例：版本校验、接口简要表校验、VLAN 全套正向+边界负向、非法配置异常校验
    - 正常执行、收集结果、生成 Allure 可视化报告
-5. 配套脚本：一键清理脚本，清理 allure 报告、缓存、会话日志、失败备份配置
+5. 配套脚本：配置备份脚本、一键清理脚本，清理 allure 报告、缓存、会话日志、失败备份配置
 6. 配套文档：README、progress.md 持续更新，`.gitignore` + 设备配置模板落地
 7. 学习验证：HCL 模拟器作为调试环境；简易 mock SSH 算法协商问题暂时搁置
 
 # 二、接下来短期要做（框架优化，优先，暂不碰 Web、拓扑画图）
 目标：把底层做成稳定、规范、可对外调用的测试引擎，为后续平台铺垫
-1. 补充工具：整机配置备份脚本封装
-2. 持续扩充 parser，覆盖更多数通命令
-3. 新增接口基础配置用例（shutdown、速率、双工）
-4. 优化失败现场：可选保存原始回显日志，不止保存配置
+1. 持续扩充 parser，覆盖更多数通命令
+2. 新增接口基础配置用例（shutdown、undo shutdown、port link-mode、combo 切换、速率双工）
+3. 完善备份、清理脚本异常处理（设备不可达时捕获异常，不中断整套执行）
+4. 统一预处理 raw 回显：过滤 Console 控制字符、告警日志行，降低 parser 解析复杂度
 
 # 三、中长期规划（未来展望，面试亮点，暂时不编码）
 在这套稳定的 pytest 测试引擎之上搭建轻量自动化测试平台，引擎与 Web 调度解耦
@@ -90,5 +84,7 @@
 4. 扩展能力：权限、告警、更多命令解析、固件升级测试、批量执行等
 ```
 
-直接覆盖 `progress.md`，然后 git add + commit 提交。
-提交完之后，咱们就可以走下一步：写独立配置备份脚本。
+直接覆盖你原来的 `progress.md` 就行。
+提交的时候带上这个变更。
+
+提交完之后，我们就开始写接口基础配置的用例。

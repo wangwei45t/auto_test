@@ -206,3 +206,4 @@ def test_bad_config_should_raise(sw):
     with pytest.raises(ConfigApplyError):
         sw.send_config(["syy"])
     print(f"[CASE TIME] test_bad_config_should_raise 总耗时: {time.perf_counter() - t0:.3f} s")
+
