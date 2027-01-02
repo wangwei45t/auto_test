@@ -76,13 +76,19 @@ Get-NetTCPConnection -State Listen | Select LocalAddress,LocalPort,OwningProcess
 - ✅ 稳定用例清单：
   - `test_version.py`：设备版本信息校验、版本解析冒烟
   - `test_interface_brief.py`：接口简要表解析校验
-  - `test_vlan_operate.py`：VLAN 创建 + 命名 + 接口 untagged 加入 + 解析校验 + finally 兜底清理；非法命令负向用例，验证配置报错捕获
+  - `test_vlan_operate.py`：
+    - VLAN 创建 + 命名 + access 接口 untagged 加入、解析校验
+    - Trunk 接口配置、tagged VLAN 放行校验
+    - VLAN description 修改校验
+    - 边界负向：VLAN 1 禁止删除
+    - 非法命令负向用例，验证配置报错捕获
+    - 成功后自动清理，失败保留现场
 - ✅ Java + Allure 命令行环境部署完成，可生成可视化测试报告
 - ✅ 配置安全：gitignore 忽略私有 `devices.yaml`，提供模板文件
 - ✅ 配套清理脚本：`scripts/clean_artifacts.py`，一键清理 allure 结果、缓存、日志、失败备份目录
 - ✅ 故障保留机制：用例失败自动保存 `display current-configuration` 到 `logs/fail_backup`
 - ⚠️ 简易 ssh mock 算法协商失败，暂时放弃，后续使用模拟器/真实设备调试
-- ⏳ 待开发：更多 VLAN 边界场景、独立配置备份脚本、失败时可选保存原始回显
+- ⏳ 待开发：独立配置备份脚本、失败时可选保存原始回显
 
 ## 运行说明
 1. 创建虚拟环境，安装依赖 `pip install -r requirements.txt`
@@ -96,16 +102,16 @@ allure serve allure-results
 ```
 
 ## 后续计划
-- 完善 VLAN 场景：tagged 端口、VLAN 描述、删除 VLAN 边界校验
 - 独立封装整机配置备份工具、灵活的自动回滚清理策略
 - 丰富解析器：支持更多命令输出解析
 - 补充 MockDevice，无设备时做框架开发调试
 - 增加重试、异常兜底策略
+- 接口基础配置用例（shutdown、速率、双工）
 ```
 
-提交命令：
-```bash
-git add README.md
-git commit -m "docs: 更新README，同步失败自动备份、清理脚本、时序读取优化等最新能力"
-git push origin main
-```
+更新点汇总：
+1. VLAN 用例清单补齐 trunk、description、vlan1 保护三条已完成项
+2. 删掉已经做完的“完善 VLAN 场景”这条待办
+3. 后续计划新增接口基础配置用例选项
+
+接下来可以更新 progress.md，然后 git 提交。
